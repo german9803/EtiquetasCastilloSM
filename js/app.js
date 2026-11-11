@@ -28,22 +28,43 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   });
 });
 
-// ============ PRODUCTOS (CRUD + localStorage) ============
+// ============ PRODUCTOS (CRUD vía API del servidor, con respaldo local) ============
 const LS_PRODUCTOS = 'etiquetas_productos';
 const LS_DIARIO = 'etiquetas_datos_diarios';
+const API_PRODUCTOS = '/api/productos';
 
-function cargarProductos() {
-  const raw = localStorage.getItem(LS_PRODUCTOS);
-  if (raw) return JSON.parse(raw);
-  guardarProductos(PRODUCTOS_INICIALES);
-  return PRODUCTOS_INICIALES.slice();
+// Carga desde el servidor (compartido entre todos los equipos). Si no hay
+// servidor disponible, usa la última copia conocida en este navegador.
+async function cargarProductos() {
+  try {
+    const res = await fetch(API_PRODUCTOS, { cache: 'no-store' });
+    if (!res.ok) throw new Error('respuesta no OK');
+    const data = await res.json();
+    localStorage.setItem(LS_PRODUCTOS, JSON.stringify(data));
+    return data;
+  } catch (e) {
+    console.warn('No se pudo conectar con el servidor de productos, usando copia local.', e);
+    const raw = localStorage.getItem(LS_PRODUCTOS);
+    if (raw) return JSON.parse(raw);
+    return PRODUCTOS_INICIALES.slice();
+  }
 }
 
-function guardarProductos(lista) {
+// Guarda en el servidor (para que todos los equipos lo vean) y deja respaldo local.
+async function guardarProductos(lista) {
   localStorage.setItem(LS_PRODUCTOS, JSON.stringify(lista));
+  try {
+    await fetch(API_PRODUCTOS, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(lista),
+    });
+  } catch (e) {
+    console.warn('No se pudo guardar en el servidor; otros equipos no verán este cambio hasta reconectar.', e);
+  }
 }
 
-let productos = cargarProductos();
+let productos = [];
 let editandoCodigo = null;
 
 function renderTablaProductos(filtro = '') {
@@ -102,7 +123,7 @@ document.getElementById('buscar-producto').addEventListener('input', e => {
   renderTablaProductos(e.target.value);
 });
 
-document.getElementById('form-producto').addEventListener('submit', e => {
+document.getElementById('form-producto').addEventListener('submit', async e => {
   e.preventDefault();
   const codigo = parseInt(document.getElementById('p-codigo').value, 10);
   const nombre = document.getElementById('p-nombre').value.trim().toUpperCase();
@@ -122,7 +143,7 @@ document.getElementById('form-producto').addEventListener('submit', e => {
     }
   }
 
-  guardarProductos(productos);
+  await guardarProductos(productos);
   renderTablaProductos(document.getElementById('buscar-producto').value);
   renderSelectProductos();
   e.target.reset();
@@ -134,7 +155,7 @@ document.getElementById('btn-cancelar-edicion').addEventListener('click', () => 
   document.getElementById('btn-cancelar-edicion').style.display = 'none';
 });
 
-document.querySelector('#tabla-productos tbody').addEventListener('click', e => {
+document.querySelector('#tabla-productos tbody').addEventListener('click', async e => {
   const btn = e.target.closest('button');
   if (!btn) return;
   const codigo = parseInt(btn.dataset.codigo, 10);
@@ -142,7 +163,7 @@ document.querySelector('#tabla-productos tbody').addEventListener('click', e => 
   if (btn.classList.contains('eliminar')) {
     if (!confirm('¿Eliminar este producto?')) return;
     productos = productos.filter(p => p.codigo !== codigo);
-    guardarProductos(productos);
+    await guardarProductos(productos);
     renderTablaProductos(document.getElementById('buscar-producto').value);
     renderSelectProductos();
   }
@@ -251,6 +272,19 @@ document.getElementById('btn-imprimir').addEventListener('click', () => {
 });
 
 // ============ INICIO ============
-renderTablaProductos();
-renderSelectProductos();
-cargarDatosDiarios();
+async function iniciar() {
+  productos = await cargarProductos();
+  renderTablaProductos();
+  renderSelectProductos();
+  cargarDatosDiarios();
+}
+iniciar();
+
+// Refresca el catálogo cada 20s para ver cambios hechos desde otros equipos,
+// sin pisar lo que la persona esté escribiendo en el formulario de producto.
+setInterval(async () => {
+  if (editandoCodigo !== null) return;
+  productos = await cargarProductos();
+  renderTablaProductos(document.getElementById('buscar-producto').value);
+  renderSelectProductos();
+}, 20000);
