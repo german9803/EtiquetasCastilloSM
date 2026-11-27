@@ -9,6 +9,7 @@ import re
 import socket
 import sys
 import threading
+import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -139,6 +140,9 @@ def main():
     print("Deja esta ventana abierta mientras la app esté en uso.")
     print("Para detener el servidor: cierra esta ventana o presiona Ctrl+C.")
     print("")
+
+    # Abre el navegador automáticamente (Mac y Windows) una vez que el servidor ya escucha.
+    threading.Timer(1.0, lambda: webbrowser.open(f"http://localhost:{PUERTO}")).start()
 
     try:
         servidor.serve_forever()

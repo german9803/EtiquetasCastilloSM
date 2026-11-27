@@ -87,18 +87,122 @@ function renderTablaProductos(filtro = '') {
     });
 }
 
-function renderSelectProductos() {
-  const datalist = document.getElementById('productos-list');
-  datalist.innerHTML = '';
-  productos
-    .slice()
-    .sort((a, b) => a.codigo - b.codigo || a.nombre.localeCompare(b.nombre))
-    .forEach(p => {
-      const opt = document.createElement('option');
-      opt.value = `${p.codigo} - ${p.nombre}`;
-      datalist.appendChild(opt);
-    });
+// ============ BUSCADOR DE PRODUCTO (autocompletado) ============
+const inputProducto = document.getElementById('f-producto');
+const cajaSugerencias = document.getElementById('sugerencias');
+let sugerencias = [];
+let indiceActivo = -1;
+
+function normalizar(t) {
+  return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
+
+function escaparHtml(t) {
+  return t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+// Resalta (sin tildes/mayúsculas) las palabras buscadas dentro del nombre
+function resaltar(nombre, palabras) {
+  const norm = normalizar(nombre);
+  const marcas = new Array(nombre.length).fill(false);
+  palabras.forEach(w => {
+    if (!w) return;
+    let i = norm.indexOf(w);
+    while (i !== -1) {
+      for (let k = i; k < i + w.length; k++) marcas[k] = true;
+      i = norm.indexOf(w, i + w.length);
+    }
+  });
+  let out = '', abierto = false;
+  for (let i = 0; i < nombre.length; i++) {
+    if (marcas[i] && !abierto) { out += '<mark>'; abierto = true; }
+    if (!marcas[i] && abierto) { out += '</mark>'; abierto = false; }
+    out += escaparHtml(nombre[i]);
+  }
+  return out + (abierto ? '</mark>' : '');
+}
+
+// Busca por código y por palabras del nombre (en cualquier orden, sin tildes)
+function buscarProductos(texto) {
+  const ordenados = productos.slice().sort((a, b) => a.codigo - b.codigo);
+  const q = normalizar(texto.trim());
+  if (!q) return { lista: ordenados, palabras: [] };
+
+  const palabras = q.split(/\s+/).filter(Boolean);
+  const esNumero = /^\d+$/.test(q);
+  const puntuados = [];
+  ordenados.forEach(p => {
+    const nombre = normalizar(p.nombre);
+    const codigo = String(p.codigo);
+    let puntos = -1;
+    if (esNumero && codigo === q) puntos = 0;
+    else if (esNumero && codigo.startsWith(q)) puntos = 1;
+    else if (palabras.every(w => nombre.includes(w))) {
+      puntos = nombre.startsWith(palabras[0]) ? 2 : 3;
+    } else if (esNumero && codigo.includes(q)) puntos = 4;
+    if (puntos >= 0) puntuados.push({ p, puntos });
+  });
+  puntuados.sort((x, y) => x.puntos - y.puntos || x.p.codigo - y.p.codigo);
+  return { lista: puntuados.map(x => x.p), palabras: esNumero ? [] : palabras };
+}
+
+function mostrarSugerencias() {
+  const { lista, palabras } = buscarProductos(inputProducto.value);
+  sugerencias = lista;
+  indiceActivo = lista.length ? 0 : -1;
+  if (!lista.length) {
+    cajaSugerencias.innerHTML = '<div class="sug-vacio">Sin coincidencias (se usará el texto escrito)</div>';
+  } else {
+    cajaSugerencias.innerHTML = lista.map((p, i) =>
+      `<div class="sug-item${i === 0 ? ' activo' : ''}" data-i="${i}"><span class="sug-cod">${p.codigo}</span><span class="sug-nom">${resaltar(p.nombre, palabras)}</span></div>`
+    ).join('');
+  }
+  cajaSugerencias.hidden = false;
+  cajaSugerencias.scrollTop = 0;
+}
+
+function ocultarSugerencias() {
+  cajaSugerencias.hidden = true;
+  indiceActivo = -1;
+}
+
+function elegirSugerencia(i) {
+  const p = sugerencias[i];
+  if (!p) return;
+  inputProducto.value = `${p.codigo} - ${p.nombre}`;
+  ocultarSugerencias();
+}
+
+function marcarActivo(i) {
+  const items = cajaSugerencias.querySelectorAll('.sug-item');
+  if (!items.length) return;
+  indiceActivo = (i + items.length) % items.length;
+  items.forEach((el, k) => el.classList.toggle('activo', k === indiceActivo));
+  items[indiceActivo].scrollIntoView({ block: 'nearest' });
+}
+
+inputProducto.addEventListener('input', mostrarSugerencias);
+inputProducto.addEventListener('focus', () => { inputProducto.select(); mostrarSugerencias(); });
+inputProducto.addEventListener('keydown', e => {
+  if (cajaSugerencias.hidden) {
+    if (e.key === 'ArrowDown') { mostrarSugerencias(); e.preventDefault(); }
+    return;
+  }
+  if (e.key === 'ArrowDown') { marcarActivo(indiceActivo + 1); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { marcarActivo(indiceActivo - 1); e.preventDefault(); }
+  else if (e.key === 'Enter' && indiceActivo >= 0) { elegirSugerencia(indiceActivo); e.preventDefault(); }
+  else if (e.key === 'Escape') ocultarSugerencias();
+});
+// mousedown (y no click) para elegir antes de que el campo pierda el foco
+cajaSugerencias.addEventListener('mousedown', e => {
+  e.preventDefault();
+  const item = e.target.closest('.sug-item');
+  if (item) elegirSugerencia(parseInt(item.dataset.i, 10));
+});
+inputProducto.addEventListener('blur', ocultarSugerencias);
+
+// El catálogo se refresca solo; las sugerencias se calculan al escribir, así que no hay nada que redibujar.
+function renderSelectProductos() {}
 
 // Convierte lo escrito en #f-producto ("12 - LOMO ALMENDRA", "12" o "LOMO ALMENDRA") al nombre a imprimir
 function resolverProducto(texto) {

@@ -72,7 +72,7 @@ form label {
   gap: 4px;
   flex: 1 1 160px;
 }
-form label.grow { flex: 2 1 260px; }
+form label.grow { position: relative; flex: 2 1 260px; }
 form input, form select {
   padding: 8px;
   border: 1px solid var(--borde);
@@ -99,6 +99,27 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eee; fon
 th { background: #fafafa; }
 td.acciones button { margin-right: 6px; padding: 4px 10px; font-size: 12px; border-radius: 4px; border: 1px solid var(--borde); background: #fff; cursor: pointer; }
 td.acciones button.eliminar { color: #b00020; border-color: #e3b3ba; }
+
+/* Buscador de producto */
+.sugerencias {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 280px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: 0 0 6px 6px;
+  box-shadow: 0 6px 16px rgba(0,0,0,.15);
+}
+.sugerencias[hidden] { display: none; }
+.sug-item { display: flex; gap: 10px; padding: 7px 10px; cursor: pointer; font-size: 14px; color: #222; }
+.sug-item.activo, .sug-item:hover { background: #e6eefb; }
+.sug-cod { min-width: 34px; font-weight: bold; color: var(--azul); }
+.sug-nom mark { background: #ffe58a; color: inherit; padding: 0; }
+.sug-vacio { padding: 8px 10px; font-size: 13px; color: #777; }
 
 /* ===================== ETIQUETA ===================== */
 /* El rollo físico trae 2mm de separación (sin imprimir) entre las dos
