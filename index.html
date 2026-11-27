@@ -20,6 +20,7 @@
 <nav class="tabs no-print">
   <button class="tab-btn active" data-tab="imprimir">Imprimir Etiquetas</button>
   <button class="tab-btn" data-tab="productos">Productos</button>
+  <button class="tab-btn" data-tab="config">Configuración</button>
 </nav>
 
 <!-- ===================== TAB IMPRIMIR ===================== -->
@@ -106,6 +107,24 @@
       </thead>
       <tbody></tbody>
     </table>
+  </div>
+</section>
+
+<!-- ===================== TAB CONFIGURACIÓN ===================== -->
+<section id="tab-config" class="tab-content">
+  <div class="panel no-print">
+    <h2>Texto al final del nombre del producto</h2>
+    <form id="form-config">
+      <label class="grow">
+        Texto que se agrega a todas las etiquetas
+        <input type="text" id="c-sufijo" autocomplete="off" placeholder="Ej: -CERDO">
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">Guardar</button>
+      </div>
+    </form>
+    <p class="hint">Se escribe tal cual (incluye el guion o el espacio si lo necesitas), por ejemplo <b>-CERDO</b> o <b> - CERDO FRESCO</b>. Déjalo vacío para no agregar nada. Aplica a las etiquetas nuevas que generes.</p>
+    <p class="hint" id="c-resultado"></p>
   </div>
 </section>
 

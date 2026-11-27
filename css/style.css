@@ -60,7 +60,7 @@ body {
 .panel-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .panel-header input[type="search"] { padding: 6px 10px; border: 1px solid var(--borde); border-radius: 6px; }
 
-form#form-etiqueta, form#form-producto {
+form#form-etiqueta, form#form-producto, form#form-config {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;

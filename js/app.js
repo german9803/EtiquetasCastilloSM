@@ -87,6 +87,42 @@ function renderTablaProductos(filtro = '') {
     });
 }
 
+// ============ CONFIGURACIÓN (compartida vía servidor, con respaldo local) ============
+const LS_CONFIG = 'etiquetas_config';
+const API_CONFIG = '/api/config';
+let config = { sufijo: '-CERDO' };
+
+async function cargarConfig() {
+  try {
+    const res = await fetch(API_CONFIG, { cache: 'no-store' });
+    if (!res.ok) throw new Error('respuesta no OK');
+    const data = await res.json();
+    localStorage.setItem(LS_CONFIG, JSON.stringify(data));
+    return { sufijo: data.sufijo ?? '' };
+  } catch (e) {
+    const raw = localStorage.getItem(LS_CONFIG);
+    return raw ? { sufijo: JSON.parse(raw).sufijo ?? '' } : config;
+  }
+}
+
+document.getElementById('form-config').addEventListener('submit', async e => {
+  e.preventDefault();
+  config = { sufijo: document.getElementById('c-sufijo').value };
+  localStorage.setItem(LS_CONFIG, JSON.stringify(config));
+  let msg = 'Guardado.';
+  try {
+    const res = await fetch(API_CONFIG, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(config),
+    });
+    if (!res.ok) throw new Error('respuesta no OK');
+  } catch (err) {
+    msg = 'Guardado solo en este equipo (no se pudo conectar con el servidor).';
+  }
+  document.getElementById('c-resultado').textContent = msg;
+});
+
 // ============ BUSCADOR DE PRODUCTO (autocompletado) ============
 const inputProducto = document.getElementById('f-producto');
 const cajaSugerencias = document.getElementById('sugerencias');
@@ -315,6 +351,13 @@ function guardarDatosDiarios() {
 }
 
 // ============ GENERAR ETIQUETA ============
+// El texto final (config.sufijo, por defecto "-CERDO") se agrega al nombre al imprimir; el catálogo no se modifica.
+function nombreConSufijo(nombre) {
+  const sufijo = config.sufijo;
+  if (!sufijo.trim()) return nombre;
+  return nombre.trim().toUpperCase().endsWith(sufijo.trim().toUpperCase()) ? nombre : `${nombre}${sufijo}`;
+}
+
 function htmlEtiqueta(datos) {
   return `
     <div class="etiqueta">
@@ -331,7 +374,7 @@ function htmlEtiqueta(datos) {
       <div class="etq-cuerpo">
         <div class="corte-box">
           <span class="corte-lbl">CORTE</span>
-          <span class="corte">${datos.producto}</span>
+          <span class="corte">${nombreConSufijo(datos.producto)}</span>
         </div>
         <div class="fila"><span class="label">SACRIFICIO</span><span class="valor">${formatoFecha(datos.sacrificio)}</span></div>
         <div class="fila"><span class="label">VENCIMIENTO</span><span class="valor">${formatoFecha(datos.vencimiento)}</span></div>
@@ -405,6 +448,8 @@ document.getElementById('btn-imprimir').addEventListener('click', () => {
 // ============ INICIO ============
 async function iniciar() {
   productos = await cargarProductos();
+  config = await cargarConfig();
+  document.getElementById('c-sufijo').value = config.sufijo;
   renderTablaProductos();
   renderSelectProductos();
   cargarDatosDiarios();
@@ -414,6 +459,9 @@ iniciar();
 // Refresca el catálogo cada 20s para ver cambios hechos desde otros equipos,
 // sin pisar lo que la persona esté escribiendo en el formulario de producto.
 setInterval(async () => {
+  if (document.activeElement !== document.getElementById('c-sufijo')) {
+    config = await cargarConfig();
+  }
   if (editandoCodigo !== null) return;
   productos = await cargarProductos();
   renderTablaProductos(document.getElementById('buscar-producto').value);

@@ -18,6 +18,8 @@ PUERTO = 8080
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 DATA_FILE = DATA_DIR / "productos.json"
+CONFIG_FILE = DATA_DIR / "config.json"
+CONFIG_DEFECTO = {"sufijo": "-CERDO"}
 
 _lock = threading.Lock()
 
@@ -58,6 +60,24 @@ def guardar_productos(lista):
         tmp.replace(DATA_FILE)
 
 
+def leer_config():
+    with _lock:
+        try:
+            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return {**CONFIG_DEFECTO, **data}
+        except Exception:
+            pass
+        return dict(CONFIG_DEFECTO)
+
+
+def guardar_config(cfg):
+    with _lock:
+        tmp = CONFIG_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(CONFIG_FILE)
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(BASE_DIR), **kwargs)
@@ -79,6 +99,9 @@ class Handler(SimpleHTTPRequestHandler):
         if ruta == "/api/productos":
             self._enviar_json(leer_productos())
             return
+        if ruta == "/api/config":
+            self._enviar_json(leer_config())
+            return
         super().do_GET()
 
     def do_POST(self):
@@ -95,6 +118,20 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             guardar_productos(lista)
             self._enviar_json(lista)
+            return
+        if ruta == "/api/config":
+            largo = int(self.headers.get("Content-Length", 0) or 0)
+            crudo = self.rfile.read(largo) if largo else b"{}"
+            try:
+                cfg = json.loads(crudo.decode("utf-8"))
+                if not isinstance(cfg, dict) or not isinstance(cfg.get("sufijo", ""), str):
+                    raise ValueError("configuración inválida")
+            except Exception as e:
+                self._enviar_json({"error": str(e)}, status=400)
+                return
+            cfg = {"sufijo": cfg.get("sufijo", "")}
+            guardar_config(cfg)
+            self._enviar_json(cfg)
             return
         self.send_error(404, "Ruta no encontrada")
 
