@@ -348,17 +348,24 @@ function htmlHoja(datos) {
   return `<div class="hoja">${htmlEtiqueta(datos)}${htmlEtiqueta(datos)}</div>`;
 }
 
-// Agranda el nombre del producto hasta donde quepa en su espacio (nombres cortos
-// quedan muy grandes, nombres largos se reducen hasta caber).
+// Agranda el nombre del producto hasta donde quepa en su espacio. Si el nombre tiene
+// varias palabras, exige mínimo 2 renglones (nombres cortos no quedan en una sola línea
+// gigante); nombres largos se reducen hasta caber completos, sin cortarse.
 function ajustarNombresProducto(raiz) {
   raiz.querySelectorAll('.corte-box').forEach(caja => {
     const nombre = caja.querySelector('.corte');
+    const variasPalabras = /\s/.test(nombre.textContent.trim());
     let pt = 20;
-    nombre.style.fontSize = pt + 'pt';
-    while (pt > 8 && caja.scrollHeight > caja.clientHeight + 1) {
-      pt -= 0.5;
+    for (; pt > 8; pt -= 0.5) {
       nombre.style.fontSize = pt + 'pt';
+      const pxLinea = pt * 96 / 72 * 1.05;
+      const renglones = Math.round(nombre.getBoundingClientRect().height / pxLinea);
+      const cabe = caja.scrollHeight <= caja.clientHeight + 0.5 &&
+                   nombre.getBoundingClientRect().height <= caja.clientHeight - 2 &&
+                   caja.scrollWidth <= caja.clientWidth + 0.5;
+      if (cabe && (!variasPalabras || renglones >= 2)) break;
     }
+    nombre.style.fontSize = pt + 'pt';
   });
 }
 
