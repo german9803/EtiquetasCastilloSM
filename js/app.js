@@ -223,12 +223,15 @@ function htmlEtiqueta(datos) {
           <span class="nit">NIT: 901459927-1</span>
         </div>
       </div>
-      <div class="etq-empaque">FECHA DE EMPAQUE: ${formatoFecha(datos.empaque)}</div>
+      <div class="etq-empaque">EMPAQUE: ${formatoFecha(datos.empaque)}</div>
       <div class="etq-cuerpo">
-        <span class="corte">CORTE: ${datos.producto}</span>
-        <div class="fila"><span class="label">FECHA DE SACRIFICIO:</span><span>${formatoFecha(datos.sacrificio)}</span></div>
-        <div class="fila"><span class="label">FECHA DE VENCIMIENTO:</span><span>${formatoFecha(datos.vencimiento)}</span></div>
-        <div class="fila"><span class="label">LOTE:</span><span>${datos.lote || ''}</span></div>
+        <div class="corte-box">
+          <span class="corte-lbl">CORTE</span>
+          <span class="corte">${datos.producto}</span>
+        </div>
+        <div class="fila"><span class="label">SACRIFICIO</span><span class="valor">${formatoFecha(datos.sacrificio)}</span></div>
+        <div class="fila"><span class="label">VENCIMIENTO</span><span class="valor">${formatoFecha(datos.vencimiento)}</span></div>
+        <div class="fila"><span class="label">LOTE</span><span class="valor">${datos.lote || ''}</span></div>
       </div>
       <div class="etq-footer">
         Uso: Asar, Hornear o Freír<br>
@@ -239,6 +242,20 @@ function htmlEtiqueta(datos) {
 
 function htmlHoja(datos) {
   return `<div class="hoja">${htmlEtiqueta(datos)}${htmlEtiqueta(datos)}</div>`;
+}
+
+// Agranda el nombre del producto hasta donde quepa en su espacio (nombres cortos
+// quedan muy grandes, nombres largos se reducen hasta caber).
+function ajustarNombresProducto(raiz) {
+  raiz.querySelectorAll('.corte-box').forEach(caja => {
+    const nombre = caja.querySelector('.corte');
+    let pt = 20;
+    nombre.style.fontSize = pt + 'pt';
+    while (pt > 8 && caja.scrollHeight > caja.clientHeight + 1) {
+      pt -= 0.5;
+      nombre.style.fontSize = pt + 'pt';
+    }
+  });
 }
 
 document.getElementById('form-etiqueta').addEventListener('submit', e => {
@@ -260,8 +277,11 @@ document.getElementById('form-etiqueta').addEventListener('submit', e => {
   let html = '';
   for (let i = 0; i < cantidad; i++) html += htmlHoja(datos);
 
-  document.getElementById('printArea').innerHTML = html;
-  document.getElementById('preview-scaled').innerHTML = html;
+  const preview = document.getElementById('preview-scaled');
+  preview.innerHTML = html;
+  ajustarNombresProducto(preview);
+  // Se copia el HTML ya ajustado, porque #printArea está oculto en pantalla y no se puede medir ahí.
+  document.getElementById('printArea').innerHTML = preview.innerHTML;
 });
 
 document.getElementById('btn-imprimir').addEventListener('click', () => {
